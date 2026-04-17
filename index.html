@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>Математический калькулятор СПО · 1 курс</title>
+    <!-- Стили -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Библиотеки: math.js + Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Vue -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        /* ----- style.css (встроен для удобства, но логически отделён) ----- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #0f0f12;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        /* Тёмная палитра: глубокий серо-фиолетовый + акценты золотисто-оранжевые (не синие) */
+        #app {
+            width: 100%;
+            max-width: 1400px;
+            background: #1a1a22;
+            backdrop-filter: blur(4px);
+            border-radius: 32px;
+            padding: 24px 20px;
+            box-shadow: 0 25px 40px -10px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 180, 90, 0.1);
+            transition: all 0.2s ease;
+        }
+
+        h1,
+        h2 {
+            font-weight: 500;
+            letter-spacing: -0.01em;
+        }
+
+        h1 {
+            font-size: clamp(1.8rem, 5vw, 2.6rem);
+            background: linear-gradient(135deg, #f5d7a1 0%, #e1b87c 80%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        h1 i {
+            color: #e4b574;
+            font-size: 2rem;
+            text-shadow: 0 0 8px #e4b57466;
+        }
+
+        .subhead {
+            color: #b0aeb5;
+            margin-bottom: 28px;
+            font-size: 1rem;
+            border-left: 4px solid #e4b574;
+            padding-left: 16px;
+        }
+
+        /* Адаптивная сетка */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1.2fr 1.8fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+                gap: 24px;
+            }
+
+            #app {
+                padding: 16px 12px;
+            }
+        }
+
+        /* Общие карточки */
+        .card {
+            background: #23232e;
+            border-radius: 24px;
+            padding: 22px 18px;
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.02), 0 8px 12px -4px #0a0a0e;
+            border: 1px solid #363544;
+            transition: transform 0.15s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            box-shadow: 0 12px 18px -6px #0a0a0e, 0 0 0 1px #4a3f34;
+        }
+
+        /* Экран калькулятора */
+        .display {
+            background: #101016;
+            border-radius: 18px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
+            border: 1px solid #3b3a48;
+        }
+
+        .expression-input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: #f2e9de;
+            font-size: 1.8rem;
+            font-weight: 400;
+            outline: none;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            padding: 4px 0;
+        }
+
+        .expression-input::placeholder {
+            color: #5f5e6e;
+            font-size: 1.3rem;
+        }
+
+        .result-preview {
+            color: #e4b574;
+            font-size: 1.3rem;
+            min-height: 2.2rem;
+            margin-top: 8px;
+            font-family: monospace;
+            word-break: break-word;
+        }
+
+        .history-badge {
+            display: flex;
+            justify-content: space-between;
+            color: #8f8da0;
+            margin: 6px 0 4px;
+        }
+
+        /* Сетка кнопок */
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+
+        .calc-btn {
+            background: #2c2c3a;
+            border: none;
+            border-radius: 18px;
+            padding: 14px 6px;
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #ddd9e0;
+            box-shadow: 0 4px 0 #15151c, 0 2px 6px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            transition: all 0.08s ease;
+            border: 1px solid #45445a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+            line-height: 1;
+        }
+
+        .calc-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #15151c;
+        }
+
+        .calc-btn.operator {
+            background: #3f3a4b;
+            color: #f3d9b1;
+            border-color: #716b5c;
+        }
+
+        .calc-btn.func {
+            background: #2a2738;
+            color: #d4c5a6;
+            font-size: 1rem;
+            font-weight: 400;
+        }
+
+        .calc-btn.equal {
+            background: #e4b574;
+            color: #1a1a22;
+            font-weight: 700;
+            border-color: #c79a5c;
+            box-shadow: 0 4px 0 #8f6f42;
+        }
+
+        .calc-btn.clear {
+            background: #4a3e3e;
+            color: #f0bcbc;
+        }
+
+        /* панель настроек */
+        .mode-bar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .mode-btn {
+            background: #2a2a36;
+            border: 1px solid #4a485e;
+            color: #cbc7d9;
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mode-btn.active {
+            background: #e4b574;
+            color: #13131b;
+            border-color: #e4b574;
+            font-weight: 600;
+        }
+
+        /* График */
+        .graph-container {
+            margin-top: 12px;
+        }
+
+        .graph-input-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .graph-input-row input {
+            flex: 2 1 160px;
+            background: #101016;
+            border: 1px solid #4a485e;
+            border-radius: 40px;
+            padding: 12px 18px;
+            color: #efe6d8;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .graph-input-row button {
+            background: #e4b574;
+            border: none;
+            border-radius: 40px;
+            padding: 12px 22px;
+            font-weight: bold;
+            color: #1c1c26;
+            box-shadow: 0 4px 0 #8f6f42;
+            cursor: pointer;
+            transition: 0.08s;
+            border: 1px solid #e4b574;
+        }
+
+        .graph-input-row button:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #8f6f42;
+        }
+
+        .chart-wrapper {
+            background: #1b1b25;
+            border-radius: 20px;
+            padding: 16px 10px 10px 10px;
+            border: 1px solid #3d3b50;
+            min-height: 301px;
+        }
+
+        canvas {
+            width: 100% !important;
+            height: auto !important;
+            max-height: 300px;
+            border-radius: 12px;
+        }
+
+        /* утилиты */
+        .text-accent {
+            color: #e4b574;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        i {
+            color: #cfc3aa;
+        }
+
+        /* анимации появления */
+        .fade-enter-active,
+        .fade-leave-active {
+            transition: opacity 0.2s;
+        }
+
+        .fade-enter-from,
+        .fade-leave-to {
+            opacity: 0;
+        }
+
+        .small-note {
+            font-size: 0.8rem;
+            color: #88869c;
+            margin-top: 6px;
+        }
+
+        .chart-wrapper {
+            background: #1b1b25;
+            border-radius: 20px;
+            padding: 16px 10px 10px 10px;
+            border: 1px solid #3d3b50;
+            height: 300px;
+            /* фиксированная высота */
+            min-height: 300px;
+        }
+
+        canvas {
+            width: 100% !important;
+            height: 100% !important;
+            max-height: 100%;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- Заголовок -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <h1>
+                    <i class="fas fa-calculator"></i>
+                    Алгебра & Анализ · 1 курс СПО
+                </h1>
+                <div class="subhead">
+                    <i class="fas fa-function"></i> функции · производные · интегралы · графики · геометрия
+                </div>
+            </div>
+        </div>
+
+        <!-- Основная панель -->
+        <div class="dashboard">
+            <!-- ЛЕВАЯ ЧАСТЬ: КАЛЬКУЛЯТОР -->
+            <div class="card">
+                <div class="mode-bar">
+                    <div class="mode-btn" :class="{ active: angleMode === 'rad' }" @click="angleMode = 'rad'">
+                        <i class="fas fa-circle"></i> RAD
+                    </div>
+                    <div class="mode-btn" :class="{ active: angleMode === 'deg' }" @click="angleMode = 'deg'">
+                        <i class="fas fa-circle"></i> DEG
+                    </div>
+                    <div style="flex:1"></div>
+                    <div class="mode-btn" @click="clearAll" style="background:#353142;">
+                        <i class="fas fa-trash-alt"></i> C
+                    </div>
+                </div>
+
+                <!-- Дисплей -->
+                <div class="display">
+                    <input type="text" class="expression-input" v-model="expression" @keyup.enter="evaluateExpression"
+                        placeholder="2+2, sin(pi/4), derivative('x^2','x')..." autofocus>
+                    <div class="result-preview">
+                        <span v-if="lastResult !== null">{{ formatResult(lastResult) }}</span>
+                        <span v-else style="opacity:0.5;">—</span>
+                    </div>
+                    <div class="history-badge" v-if="history.length">
+                        <span><i class="far fa-clock"></i> {{ history[history.length-1]?.expr }}</span>
+                        <span @click="history=[]; lastResult=null" style="cursor:pointer;"><i
+                                class="fas fa-undo-alt"></i></span>
+                    </div>
+                </div>
+
+                <!-- Кнопки (расширенный научный набор) -->
+                <div class="button-grid">
+                    <!-- 1 ряд -->
+                    <button class="calc-btn func" @click="appendFunc('sin(')">sin</button>
+                    <button class="calc-btn func" @click="appendFunc('cos(')">cos</button>
+                    <button class="calc-btn func" @click="appendFunc('tan(')">tan</button>
+                    <button class="calc-btn func" @click="appendFunc('asin(')">asin</button>
+                    <button class="calc-btn func" @click="appendFunc('acos(')">acos</button>
+                    <!-- 2 ряд -->
+                    <button class="calc-btn func" @click="appendFunc('atan(')">atan</button>
+                    <button class="calc-btn func" @click="appendFunc('log(')">log</button>
+                    <button class="calc-btn func" @click="appendFunc('ln(')">ln</button>
+                    <button class="calc-btn func" @click="appendFunc('sqrt(')">√</button>
+                    <button class="calc-btn func" @click="appendFunc('nthRoot(')"><i
+                            class="fas fa-root-alt"></i>ⁿ√</button>
+                    <!-- 3 ряд -->
+                    <button class="calc-btn func" @click="appendFunc('derivative(')"><i class="fas fa-chart-line"></i>
+                        d/dx</button>
+                    <button class="calc-btn func" @click="appendFunc('integral(')">∫</button>
+                    <button class="calc-btn operator" @click="appendOperator('^')">xʸ</button>
+                    <button class="calc-btn operator" @click="appendOperator('(')">(</button>
+                    <button class="calc-btn operator" @click="appendOperator(')')">)</button>
+                    <!-- 4 ряд -->
+                    <button class="calc-btn" @click="appendValue('7')">7</button>
+                    <button class="calc-btn" @click="appendValue('8')">8</button>
+                    <button class="calc-btn" @click="appendValue('9')">9</button>
+                    <button class="calc-btn operator" @click="appendOperator('/')">÷</button>
+                    <button class="calc-btn func" @click="appendValue('pi')">π</button>
+                    <!-- 5 ряд -->
+                    <button class="calc-btn" @click="appendValue('4')">4</button>
+                    <button class="calc-btn" @click="appendValue('5')">5</button>
+                    <button class="calc-btn" @click="appendValue('6')">6</button>
+                    <button class="calc-btn operator" @click="appendOperator('*')">×</button>
+                    <button class="calc-btn func" @click="appendValue('e')">e</button>
+                    <!-- 6 ряд -->
+                    <button class="calc-btn" @click="appendValue('1')">1</button>
+                    <button class="calc-btn" @click="appendValue('2')">2</button>
+                    <button class="calc-btn" @click="appendValue('3')">3</button>
+                    <button class="calc-btn operator" @click="appendOperator('-')">−</button>
+                    <button class="calc-btn clear" @click="backspace"><i class="fas fa-backspace"></i></button>
+                    <!-- 7 ряд -->
+                    <button class="calc-btn" @click="appendValue('0')">0</button>
+                    <button class="calc-btn" @click="appendValue('.')">.</button>
+                    <button class="calc-btn func" @click="appendValue('ans')">Ans</button>
+                    <button class="calc-btn operator" @click="appendOperator('+')">+</button>
+                    <button class="calc-btn equal" @click="evaluateExpression">=</button>
+                </div>
+                <div class="small-note">
+                    <i class="fas fa-info-circle"></i> math.js: комплексные числа, производная, интеграл. Для графика
+                    используйте 'x'.
+                </div>
+            </div>
+
+            <!-- ПРАВАЯ ЧАСТЬ: ГРАФИКИ + ГЕОМЕТРИЯ -->
+            <div class="card">
+                <h2 style="color: #e1cba6; margin-bottom: 12px; display: flex; gap: 12px;">
+                    <i class="fas fa-chart-area"></i> График функции
+                    <span style="font-size:0.9rem; margin-left:auto;">f(x)</span>
+                </h2>
+                <div class="graph-input-row">
+                    <input type="text" v-model="graphExpression" placeholder="например: sin(x), x^2, ln(x)"
+                        @keyup.enter="plotGraph">
+                    <input type="text" v-model="graphRange" placeholder="[-5, 5]" style="max-width:120px;">
+                    <button @click="plotGraph"><i class="fas fa-draw-polygon"></i> Построить</button>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="functionChart"></canvas>
+                </div>
+                <!-- блок быстрой геометрии (объёмы/площади) -->
+                <div style="margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; color: white;">
+                    <div style="background:#282835; border-radius: 20px; padding: 8px 16px;">
+                        <i class="fas fa-cube"></i> V= <input type="number" v-model="cubeSide" min="0" step="0.1"
+                            style="width:70px; background:#15151f; border:none; color:white; padding:6px; border-radius:20px;">
+                        → {{ (cubeSide**3).toFixed(3) }}
+                    </div>
+                    <div style="background:#282835; border-radius: 20px; padding: 8px 16px;">
+                        <i class="fas fa-circle"></i> r= <input type="number" v-model="sphereR" min="0" step="0.1"
+                            style="width:70px; background:#15151f; border:none; color:white; padding:6px; border-radius:20px;">
+                        S= {{ (4*Math.PI*sphereR**2).toFixed(2) }}
+                    </div>
+                    <div style="background:#282835; border-radius: 20px; padding: 8px 16px;">
+                        <i class="fas fa-vector-square"></i> a·b = {{ vectorDot }}
+                    </div>
+                </div>
+                <div class="small-note" style="margin-top:8px;">
+                    <i class="fas fa-sync-alt"></i> Векторы: a=(2,3,1) b=(-1,4,2) (пример)
+                </div>
+            </div>
+        </div>
+        <!-- дополнительная строка: уравнения/неравенства (упрощённый пример) -->
+        <div style="margin-top: 22px; display: flex; gap: 12px; flex-wrap: wrap;">
+            <div class="mode-btn" @click="quickSolve('x^2 - 4 = 0')"><i class="fas fa-equals"></i> x²-4=0</div>
+            <div class="mode-btn" @click="quickSolve('2^x = 8')">2ˣ=8</div>
+            <div class="mode-btn" @click="quickSolve('sin(x)=0.5')">sin(x)=0.5 (рад)</div>
+        </div>
+    </div>
+
+    <script>
+        // ---------- main.js (исправлено дёргание) ----------
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+        const app = createApp({
+            setup() {
+                // --- состояние калькулятора ---
+                const expression = ref('');
+                const lastResult = ref(null);
+                const history = ref([]);
+                const angleMode = ref('rad');
+
+                // --- график ---
+                const graphExpression = ref('sin(x)');
+                const graphRange = ref('[-6.28, 6.28]');
+                let chartInstance = null;
+                let chartInitialized = false;
+
+                // --- геометрия ---
+                const cubeSide = ref(3);
+                const sphereR = ref(2.5);
+
+                const math = window.math;
+
+                // Настройка градусных функций
+                const setupDegreeFunctions = () => {
+                    math.import({
+                        sind: (x) => Math.sin(x * Math.PI / 180),
+                        cosd: (x) => Math.cos(x * Math.PI / 180),
+                        tand: (x) => Math.tan(x * Math.PI / 180),
+                        asind: (x) => Math.asin(x) * 180 / Math.PI,
+                        acosd: (x) => Math.acos(x) * 180 / Math.PI,
+                        atand: (x) => Math.atan(x) * 180 / Math.PI,
+                    }, { override: true });
+                };
+                setupDegreeFunctions();
+
+                // --- методы калькулятора (без изменений) ---
+                const appendValue = (val) => {
+                    if (val === 'pi') expression.value += 'pi';
+                    else if (val === 'e') expression.value += 'e';
+                    else if (val === 'ans') expression.value += (lastResult.value ?? 0).toString();
+                    else expression.value += val;
+                };
+                const appendOperator = (op) => { expression.value += op; };
+                const appendFunc = (func) => { expression.value += func; };
+                const backspace = () => { expression.value = expression.value.slice(0, -1); };
+                const clearAll = () => {
+                    expression.value = '';
+                    lastResult.value = null;
+                };
+
+                const evaluateExpression = () => {
+                    if (!expression.value.trim()) return;
+                    try {
+                        let exprToEval = expression.value;
+                        if (exprToEval.includes('ans')) {
+                            exprToEval = exprToEval.replace(/ans/g, `(${lastResult.value ?? 0})`);
+                        }
+                        if (angleMode.value === 'deg') {
+                            exprToEval = exprToEval.replace(/sin\(/g, 'sind(');
+                            exprToEval = exprToEval.replace(/cos\(/g, 'cosd(');
+                            exprToEval = exprToEval.replace(/tan\(/g, 'tand(');
+                            exprToEval = exprToEval.replace(/asin\(/g, 'asind(');
+                            exprToEval = exprToEval.replace(/acos\(/g, 'acosd(');
+                            exprToEval = exprToEval.replace(/atan\(/g, 'atand(');
+                        }
+                        const res = math.evaluate(exprToEval);
+                        lastResult.value = res;
+                        history.value.push({ expr: expression.value, res });
+                        if (history.value.length > 5) history.value.shift();
+                    } catch (e) {
+                        alert('Ошибка вычисления: ' + e.message);
+                    }
+                };
+
+                const formatResult = (val) => {
+                    if (val === null || val === undefined) return '';
+                    if (typeof val === 'number') {
+                        return Number.isInteger(val) ? val.toString() : val.toPrecision(6);
+                    }
+                    return val.toString();
+                };
+
+                // --- ГРАФИК: исправленная версия ---
+                const parseRange = (rangeStr) => {
+                    let range = [-6.28, 6.28];
+                    try {
+                        const parsed = JSON.parse(rangeStr);
+                        if (Array.isArray(parsed) && parsed.length === 2) range = parsed;
+                    } catch {
+                        const parts = rangeStr.split(',').map(s => parseFloat(s.trim()));
+                        if (parts.length === 2 && parts.every(v => !isNaN(v))) range = parts;
+                    }
+                    return range;
+                };
+
+                const generateGraphData = (expr, range) => {
+                    const [minX, maxX] = range;
+                    const steps = 120;
+                    const step = (maxX - minX) / steps;
+                    const dataPoints = [];
+                    const scope = { x: 0 };
+                    let compiled;
+                    try {
+                        compiled = math.compile(expr);
+                    } catch (e) {
+                        alert('Ошибка в выражении графика: ' + e.message);
+                        return [];
+                    }
+                    for (let i = 0; i <= steps; i++) {
+                        const x = minX + i * step;
+                        scope.x = x;
+                        try {
+                            let y = compiled.evaluate(scope);
+                            if (typeof y === 'number' && isFinite(y)) {
+                                dataPoints.push({ x, y });
+                            } else {
+                                dataPoints.push({ x, y: NaN });
+                            }
+                        } catch {
+                            dataPoints.push({ x, y: NaN });
+                        }
+                    }
+                    return dataPoints;
+                };
+
+                const initChart = (expr, range, initialData) => {
+                    const canvas = document.getElementById('functionChart');
+                    if (!canvas) return;
+
+                    // Фиксируем высоту canvas
+                    const container = canvas.parentElement;
+                    if (container) {
+                        canvas.style.width = '100%';
+                        canvas.style.height = '280px'; // важно!
+                    }
+
+                    const ctx = canvas.getContext('2d');
+                    const [minX, maxX] = range;
+
+                    chartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            datasets: [{
+                                label: `f(x) = ${expr}`,
+                                data: initialData,
+                                borderColor: '#e4b574',
+                                backgroundColor: 'rgba(228, 181, 116, 0.05)',
+                                borderWidth: 2.5,
+                                pointRadius: 0,
+                                tension: 0.1,
+                                spanGaps: true,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,   // ← ключевое изменение
+                            animation: false,             // ← отключаем анимацию
+                            plugins: {
+                                legend: { labels: { color: '#ddd9e0' } },
+                                tooltip: { mode: 'index' }
+                            },
+                            scales: {
+                                x: {
+                                    type: 'linear',
+                                    min: minX,
+                                    max: maxX,
+                                    ticks: {
+                                        color: '#b0aeb5',
+                                        maxRotation: 25,
+                                        stepSize: (maxX - minX) / 10
+                                    },
+                                    grid: { color: '#2f2e3d' }
+                                },
+                                y: {
+                                    ticks: { color: '#b0aeb5' },
+                                    grid: { color: '#2f2e3d' }
+                                }
+                            }
+                        }
+                    });
+                };
+
+                const plotGraph = async () => {
+                    const expr = graphExpression.value.trim();
+                    if (!expr) return;
+
+                    const range = parseRange(graphRange.value);
+                    const newData = generateGraphData(expr, range);
+                    if (!newData.length) return;
+
+                    if (!chartInitialized) {
+                        initChart(expr, range, newData);
+                        chartInitialized = true;
+                        return;
+                    }
+
+                    if (chartInstance) {
+                        // Останавливаем любую анимацию
+                        chartInstance.stop();
+                        // Обновляем данные и оси
+                        chartInstance.data.datasets[0].data = newData;
+                        chartInstance.data.datasets[0].label = `f(x) = ${expr}`;
+                        const [minX, maxX] = range;
+                        chartInstance.options.scales.x.min = minX;
+                        chartInstance.options.scales.x.max = maxX;
+                        chartInstance.options.scales.x.ticks.stepSize = (maxX - minX) / 10;
+
+                        // Мгновенное обновление без анимации
+                        chartInstance.update('none');
+                    }
+                };
+
+                // Быстрые уравнения
+                const quickSolve = (eqStr) => {
+                    try {
+                        const solutions = math.solve(eqStr);
+                        alert(`Решение: ${solutions}`);
+                        expression.value = eqStr;
+                    } catch (e) {
+                        alert('Уравнение не решено: ' + e.message);
+                    }
+                };
+
+                // Скалярное произведение
+                const vectorDot = computed(() => {
+                    const a = [2, 3, 1];
+                    const b = [-1, 4, 2];
+                    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+                });
+
+                // Инициализация при монтировании
+                onMounted(async () => {
+                    await nextTick();
+                    const expr = graphExpression.value.trim();
+                    const range = parseRange(graphRange.value);
+                    const initialData = generateGraphData(expr, range);
+                    if (initialData.length) {
+                        initChart(expr, range, initialData);
+                        chartInitialized = true;
+                    }
+                });
+
+                return {
+                    expression,
+                    lastResult,
+                    history,
+                    angleMode,
+                    graphExpression,
+                    graphRange,
+                    cubeSide,
+                    sphereR,
+                    vectorDot,
+                    appendValue,
+                    appendOperator,
+                    appendFunc,
+                    backspace,
+                    clearAll,
+                    evaluateExpression,
+                    formatResult,
+                    plotGraph,
+                    quickSolve,
+                };
+            }
+        });
+
+        app.mount('#app');
+    </script>
+</body>
+
+</html>
